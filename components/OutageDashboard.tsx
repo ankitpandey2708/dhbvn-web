@@ -11,7 +11,7 @@ import { DistrictSelect } from '@/components/DistrictSelect';
 import { MobileStatusBar } from '@/components/MobileStatusBar';
 import { UrgencyFilterChips } from '@/components/UrgencyFilterChips';
 import { BrowseTab } from '@/components/BrowseTab';
-import { getUrgencyLevel, UrgencyLevel } from '@/lib/utils';
+import { getUrgencyLevel, restorationLabel, UrgencyLevel } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { PulseDot } from '@/components/ui/PulseDot';
 import { routeForDistrictId } from '@/lib/district-slug';
@@ -101,7 +101,7 @@ export default function OutageDashboard({ initialDistrictId = '10' }: OutageDash
         row.feeder,
         row.areas.join(', '),
         row.start_time,
-        row.restoration_time,
+        restorationLabel(row.restoration_time),
         row.reason,
       ]),
       title: `${currentDistrictName} Power Outage Information`,

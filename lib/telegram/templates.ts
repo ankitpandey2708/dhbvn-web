@@ -2,6 +2,7 @@
 
 import { DHBVNData } from '../dhbvn-api';
 import { DISTRICTS } from '../district';
+import { restorationLabel } from '../utils';
 
 // Shared command list (used across multiple templates)
 const COMMANDS = `/status - View current outages
@@ -14,8 +15,8 @@ function formatOutage(outage: DHBVNData): string {
   return `⚡ <b>${outage.feeder}</b>
 📍 Areas: ${outage.areas.join(', ')}
 🕐 Started: ${outage.start_time}
-🔧 Expected restoration: ${outage.restoration_time}
-📝 Reason: ${outage.reason}`;
+🔧 Expected restoration: ${restorationLabel(outage.restoration_time)}
+📝 Reason: ${outage.reason || 'Not specified'}`;
 }
 
 // Format a list of outages (shared by confirmation and status messages)

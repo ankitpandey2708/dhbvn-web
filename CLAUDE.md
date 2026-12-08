@@ -71,8 +71,8 @@ Additional server-side caching applied on top of the pipeline:
 - **Raw-rows cache** — `fetchAllDHBVNRawRows()` returns a per-instance 60s cached result with in-flight dedupe, so concurrent/rapid requests for the same district share one DHBVN fetch + parse.
 - **History count cache** — `/api/dhbvn/history` reuses a per-instance 60s cached `count(*)` per (district, search) combination instead of re-scanning the append-only table on every page view.
 2. **Invalid Structure Check** — throws if `result?.RESULT?.RESULTS?.[0]` is missing, rather than returning malformed data.
-3. **Null/Missing Field Filtering** — drops rows missing any of `FEEDER`, `START_TIME`, `EXPECTED_RESTORATION_TIME`. Optional fields `AREA` and `ADDRESS` (reason) default to `''` if missing.
-4. **Active Outage Filtering** — parses `restoration_time` (`"16-Apr-2025 10:24:00"`) as IST (UTC+5:30), converts to UTC, keeps only outages with a **future** restoration time. Upstream returns both active and historical entries; this drops the historical ones.
+3. **Null/Missing Field Filtering** — drops rows missing `FEEDER` or `START_TIME`. `EXPECTED_RESTORATION_TIME`, `AREA` and `ADDRESS` (reason) default to `''` if missing. Since ~Dec 6, 2026 DHBVN leaves restoration time blank on almost every row; `''` means "ETA unknown" (shown via `restorationLabel()`).
+4. **Active Outage Filtering** (`isOutageActive()` in `lib/utils.ts`) — parses `restoration_time` (`"16-Apr-2025 10:24:00"`) as IST (UTC+5:30), converts to UTC, keeps only outages with a **future** restoration time. Rows with no restoration time are kept only if `start_time` is within `NO_ETA_ACTIVE_WINDOW_MS` (24h) — upstream keeps some never-closed outages for weeks. Upstream returns both active and historical entries; this drops the historical ones.
 5. **Grouping by feeder** — rows are grouped by normalized feeder name (trimmed, collapsed whitespace, uppercased); each unique area is collected into that feeder's `areas[]`. One output object per feeder.
 6. **Sorting** — alphabetically by `feeder`.
 

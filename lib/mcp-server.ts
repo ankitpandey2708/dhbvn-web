@@ -3,6 +3,7 @@ import * as z from 'zod/v4';
 import { fetchDHBVNOutages } from './dhbvn-api';
 import { SITE_URL } from './dhbvn-config';
 import { DISTRICTS } from './district';
+import { restorationLabel } from './utils';
 import type { CallToolResult } from '@modelcontextprotocol/server';
 
 export function createMcpServer() {
@@ -94,7 +95,7 @@ export function createMcpServer() {
 
         const outageLines = outages.map(
           (o, i) =>
-            `${i + 1}. **${o.feeder}**\n   Areas: ${o.areas.join(', ')}\n   Start: ${o.start_time}\n   Restoration: ${o.restoration_time}\n   Reason: ${o.reason || 'Not specified'}`,
+            `${i + 1}. **${o.feeder}**\n   Areas: ${o.areas.join(', ')}\n   Start: ${o.start_time}\n   Restoration: ${restorationLabel(o.restoration_time)}\n   Reason: ${o.reason || 'Not specified'}`,
         );
 
         return {

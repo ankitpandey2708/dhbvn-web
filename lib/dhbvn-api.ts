@@ -1,6 +1,6 @@
 import { XMLParser } from 'fast-xml-parser';
 import { DHBVN_CONFIG } from './dhbvn-config';
-import { normalizeFeederName, isOutageExpired } from './utils';
+import { normalizeFeederName, isOutageActive } from './utils';
 
 export interface DHBVNData {
     feeder: string;
@@ -115,11 +115,12 @@ async function fetchAllRawRows(district: string): Promise<DHBVNData[]> {
     for (const row of rowset) {
         const feeder = row.FEEDER?.[0] ? normalizeFeederName(row.FEEDER[0]) : undefined;
         const area = (row.AREA?.[0] || '').trim();
-        const start_time = row.START_TIME?.[0];
-        const restoration_time = row.EXPECTED_RESTORATION_TIME?.[0];
+        const start_time = String(row.START_TIME?.[0] ?? '').trim();
+        // Often blank upstream since Dec 2026: keep the row, '' = ETA unknown.
+        const restoration_time = String(row.EXPECTED_RESTORATION_TIME?.[0] ?? '').trim();
         const reason = (row.ADDRESS?.[0] || '').trim();
 
-        if (!feeder || !start_time || !restoration_time) continue;
+        if (!feeder || !start_time) continue;
 
         rows.push({ feeder, areas: [area], start_time, restoration_time, reason });
     }
@@ -168,8 +169,8 @@ export function filterActiveOutages(rows: DHBVNData[]): DHBVNData[] {
     const feederMap = new Map<string, DHBVNData>();
 
     for (const row of rows) {
-        // skip expired outages (restoration time is in the past)
-        if (isOutageExpired(row.restoration_time)) continue;
+        // skip expired outages (restoration time passed, or no ETA and stale)
+        if (!isOutageActive(row)) continue;
 
         const existing = feederMap.get(row.feeder);
         if (existing) {

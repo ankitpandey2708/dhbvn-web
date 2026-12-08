@@ -11,21 +11,46 @@ export function cn(...inputs: ClassValue[]) {
  * This is server-timezone-independent — it explicitly converts IST → UTC epoch.
  */
 export function isOutageExpired(restorationTimeStr: string): boolean {
-  const [datePart, timePart] = restorationTimeStr.split(' ');
-  if (!datePart || !timePart) return true;
+  const epoch = istToEpoch(restorationTimeStr);
+  return epoch === null || epoch <= Date.now();
+}
+
+/**
+ * Since Dec 2026 DHBVN leaves EXPECTED_RESTORATION_TIME blank on almost every
+ * row, and keeps some never-closed outages around for weeks. An outage with no
+ * restoration time counts as active only while it started within this window.
+ */
+export const NO_ETA_ACTIVE_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+export function isOutageActive(row: { start_time: string; restoration_time: string }): boolean {
+  if (row.restoration_time.trim()) return !isOutageExpired(row.restoration_time);
+  const start = istToEpoch(row.start_time);
+  return start !== null && Date.now() - start < NO_ETA_ACTIVE_WINDOW_MS;
+}
+
+/** Display text for a restoration time that may be blank upstream. */
+export function restorationLabel(restorationTimeStr: string): string {
+  return restorationTimeStr.trim() || 'ETA unknown';
+}
+
+/**
+ * Parse an IST date string ("16-Apr-2025 10:24:00") to a UTC epoch (ms).
+ * Server-timezone-independent. Returns null if unparseable.
+ */
+function istToEpoch(s: string): number | null {
+  const [datePart, timePart] = s.trim().split(' ');
+  if (!datePart || !timePart) return null;
 
   const [day, month, year] = datePart.split('-');
   const [hh, mm, ss] = timePart.split(':');
-  if (!day || !month || !year || hh === undefined || mm === undefined) return true;
+  if (!day || !month || !year || hh === undefined || mm === undefined) return null;
 
   const monthIndex = MONTHS.indexOf(month.toUpperCase());
-  if (monthIndex < 0) return true;
+  if (monthIndex < 0) return null;
 
-  // Treat the parsed components as IST and convert to UTC epoch for comparison
   const istEpoch = Date.UTC(Number(year), monthIndex, Number(day), Number(hh), Number(mm), Number(ss ?? 0));
-  const utcEpoch = istEpoch - 330 * 60 * 1000;
-
-  return utcEpoch <= Date.now();
+  if (isNaN(istEpoch)) return null;
+  return istEpoch - 330 * 60 * 1000;
 }
 
 
