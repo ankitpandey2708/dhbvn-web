@@ -2,15 +2,9 @@
 
 ## Deployment
 
-### Primary: Vercel (paused)
-- **URL:** https://dhbvn.vercel.app — **PAUSED** since Oct 30, 2026 (Fluid Active CPU exceeded Hobby fair-use). Auto-resumes **Nov 29, 2026**.
-- To cut usage, the 15-min history cron runs on GitHub Actions (see History Collection below) and user-driven history saves are throttled.
-
-### Temporary mirror: Cloudflare Workers (while Vercel is paused)
-- **URL:** https://dhbvn.ankitpandey2708.workers.dev — served by the `dhbvn` Worker.
-- **Setup:** `@opennextjs/cloudflare` adapter; `wrangler.jsonc` + `open-next.config.ts` (OpenNext). Postgres (`POSTGRES_URL` secret on the Worker, same Neon DB) works directly — no Hyperdrive needed.
-- **Deploy changes:** `npx opennextjs-cloudflare build && npx wrangler deploy`
-- **Retire** once Vercel resumes on Nov 29, 2026 (or repoint a real domain instead).
+### Vercel
+- **URL:** https://dhbvn.vercel.app — deploys automatically on push to `main`.
+- Hobby plan: was paused Oct 30 – Nov 29, 2026 for exceeding Fluid Active CPU fair-use. To keep usage down, the 15-min history cron runs on GitHub Actions (see History Collection below) and user-driven history saves are throttled.
 
 ## Data Sources
 
