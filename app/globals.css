@@ -422,20 +422,6 @@
       hsl(34 12% 12% / 0.9);
   }
 
-  /* A clearly delineated board panel with a top "channel" rule */
-  .board-panel {
-    background: hsl(34 12% 10% / 0.85);
-    border: 1px solid hsl(34 12% 19%);
-    position: relative;
-  }
-  .board-panel::before {
-    content: '';
-    position: absolute;
-    top: 0; left: 0; right: 0;
-    height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(245, 166, 35, 0.35), transparent);
-  }
-
   /* Sodium-amber text wash — for the marquee district name */
   .electric-text {
     background: linear-gradient(176deg, hsl(41 100% 74%) 0%, hsl(36 98% 56%) 55%, hsl(31 92% 48%) 100%);
@@ -478,4 +464,22 @@
   .stagger-6 { animation-delay: 360ms; }
   .stagger-7 { animation-delay: 420ms; }
   .stagger-8 { animation-delay: 480ms; }
+}
+
+/* Components layer, not utilities: utility classes on the same element
+   (absolute, sticky, border-b, …) must be able to override these defaults. */
+@layer components {
+  /* A clearly delineated board panel with a top "channel" rule */
+  .board-panel {
+    background: hsl(34 12% 10% / 0.85);
+    border: 1px solid hsl(34 12% 19%);
+    position: relative;
+  }
+  .board-panel::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(245, 166, 35, 0.35), transparent);
+  }
 }

@@ -190,12 +190,6 @@ export default function OutageDashboard({ initialDistrictId = '10' }: OutageDash
               <DistrictSelect value={selectedDistrict} onChange={handleDistrictChange} />
             </div>
           </div>
-          <p className="text-neutral-500 text-sm mt-3 max-w-2xl">
-            Power outage status board · feeders, affected areas &amp; restoration windows · refreshed every 5&nbsp;minutes
-            {updatedAt !== undefined && (
-              <span className="text-neutral-600"> · updated {format(updatedAt, 'HH:mm')}</span>
-            )}
-          </p>
 
           {/* Status console — a control-room readout strip */}
           {!error && (

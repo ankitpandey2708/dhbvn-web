@@ -58,7 +58,7 @@ export function DistrictSelect({
             {/* Dropdown — district index board */}
             {isOpen && (
                 <div
-                    className="absolute top-full left-0 z-50 mt-3 w-60 overflow-hidden rounded-sm board-panel shadow-2xl animate-board-in"
+                    className="absolute top-full left-0 z-50 mt-3 w-60 overflow-hidden rounded-sm board-panel bg-[hsl(34_12%_10%)] shadow-2xl animate-board-in"
                     style={{ transformOrigin: 'top' }}
                 >
                     <div className="px-4 py-2.5 border-b border-neutral-800 flex items-center gap-2 eyebrow text-neutral-500">
@@ -169,7 +169,7 @@ export function DistrictBottomSheet({
 
             {/* Sheet */}
             <div
-                className="absolute bottom-0 left-0 right-0 rounded-t-lg board-panel animate-fade-in-up"
+                className="absolute bottom-0 left-0 right-0 rounded-t-lg board-panel bg-[hsl(34_12%_10%)] animate-fade-in-up"
                 style={{
                     animationDuration: '250ms',
                     transform: dragY ? `translateY(${dragY}px)` : undefined,
