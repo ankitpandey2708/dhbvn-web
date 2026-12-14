@@ -1,0 +1,9 @@
+{
+  "minTokens": 50,
+  "minLines": 5,
+  "threshold": 1,
+  "ignore": ["**/node_modules/**", "**/.next/**", "public/**"],
+  "reporters": ["console"],
+  "gitignore": true,
+  "exitCode": 1
+}
