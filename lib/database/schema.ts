@@ -32,7 +32,7 @@ export const telegramLogs = pgTable('telegram_logs', {
 }));
 
 // ────────────────────────────────────────────────────────────
-// Table: Outage History (append-only, for ML / analytics)
+// Table: Outage History (one row per outage, for ML / analytics)
 // ────────────────────────────────────────────────────────────
 export const outageHistory = pgTable('outage_history', {
   id:               serial('id').primaryKey(),

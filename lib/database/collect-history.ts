@@ -25,13 +25,18 @@ async function collectDistrictHistory(
   prefetchedRows?: Awaited<ReturnType<typeof fetchAllDHBVNRawRows>>,
 ): Promise<CollectionResult> {
   const name = districtName ?? `district-${districtId}`;
+  let rowsFetched = 0;
   try {
     const rows = prefetchedRows ?? await fetchAllDHBVNRawRows(String(districtId));
+    rowsFetched = rows.length;
     const inserted = await saveOutageBatch(districtId, rows);
-    return { districtId, districtName: name, rowsFetched: rows.length, rowsInserted: inserted };
+    return { districtId, districtName: name, rowsFetched, rowsInserted: inserted };
   } catch (error) {
+    // DHBVN or Postgres failure. Reported in the result so the cron fails;
+    // logged because the live path ignores the result.
     const msg = error instanceof Error ? error.message : String(error);
-    return { districtId, districtName: name, rowsFetched: 0, rowsInserted: 0, error: msg };
+    console.error(`History collection failed for ${name}:`, msg);
+    return { districtId, districtName: name, rowsFetched, rowsInserted: 0, error: msg };
   }
 }
 
@@ -91,15 +96,15 @@ export function summarizeCollection(results: CollectionResult[]) {
 // The cron path keeps history fresh every interval; a save on EVERY user
 // poll is almost always redundant. This per-instance map skips a save if the
 // same district was collected recently on this instance. It is best-effort
-// (resets on cold start, isn't shared across instances) — the dedup index on
+// (resets on cold start, isn't shared across instances) — the unique index on
 // (district_id, feeder, start_time) makes any overlap harmless.
 const lastCollectAt = new Map<number, number>();
 const COLLECT_THROTTLE_MS = 10 * 60 * 1000; // 10 minutes
 
 /**
  * Like collectDistrictHistory(), but skips the DB save if this instance
- * already collected that district within COLLECT_THROTTLE_MS. The max
- * staleness window equals the cron cadence, so no real gaps are introduced.
+ * already collected that district within COLLECT_THROTTLE_MS. The cron
+ * still collects every district on its own schedule, so no real gaps are introduced.
  */
 export async function collectDistrictHistoryThrottled(
   districtId: number,
