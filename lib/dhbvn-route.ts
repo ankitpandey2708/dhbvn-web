@@ -7,8 +7,9 @@
 // - No `Vary: accept`. It split the CDN cache per distinct Accept string, so
 //   most requests missed and re-ran the DHBVN fetch + XML parse. JSON and
 //   markdown live at different paths instead, so each has one cache key.
-// - Unknown query params are redirected to the canonical URL, so cache-busting
-//   strings (`?district=10&x=123`) can't force the expensive path.
+// - Unknown query params and non-canonical district spellings are redirected
+//   to the canonical URL, so cache-busting strings (`?district=10&x=123`,
+//   `?district=010`) can't force the expensive path.
 
 import { NextResponse } from 'next/server';
 import { fetchAllDHBVNRawRows, filterActiveOutages } from '@/lib/dhbvn-api';
@@ -36,22 +37,25 @@ export async function handleDhbvnGet(request: Request, format: DhbvnFormat) {
   try {
     const requestUrl = new URL(request.url);
     const { searchParams } = requestUrl;
-    const district = searchParams.get('district') || String(DEFAULT_DISTRICT_ID);
-
-    // ── Canonicalize: only `district` is allowed ─────────────────────────
-    if ([...searchParams.keys()].some(k => k !== 'district')) {
-      const canonical = new URL(PATHS[format], requestUrl.origin);
-      canonical.searchParams.set('district', district);
-      return NextResponse.redirect(canonical, { status: 308, headers: SHORT_CACHE_HEADERS });
-    }
+    const rawDistrict = searchParams.get('district') || String(DEFAULT_DISTRICT_ID);
 
     // ── Validate district (must be a known numeric ID) ────────────────────
-    const districtId = Number(district);
+    const districtId = Number(rawDistrict);
     if (!Number.isInteger(districtId) || !findDistrict(districtId)) {
-      const errMsg = `Invalid district parameter: "${district}". Must be an integer district ID (${DISTRICT_ID_RANGE}).`;
+      const errMsg = `Invalid district parameter: "${rawDistrict}". Must be an integer district ID (${DISTRICT_ID_RANGE}).`;
       console.error(errMsg);
       if (wantsMarkdown) return markdownResponse(`# Error\n\n${errMsg}\n`, 400, SHORT_CACHE_HEADERS);
       return NextResponse.json({ error: errMsg }, { status: 400, headers: SHORT_CACHE_HEADERS });
+    }
+
+    // ── Canonicalize: only `district`, spelled as the plain ID ────────────
+    // `010`, `10.0`, ` 10` all mean district 10; serving them directly would
+    // give each its own CDN entry and its own DHBVN fetch.
+    const district = String(districtId);
+    if (rawDistrict !== district || [...searchParams.keys()].some(k => k !== 'district')) {
+      const canonical = new URL(PATHS[format], requestUrl.origin);
+      canonical.searchParams.set('district', district);
+      return NextResponse.redirect(canonical, { status: 308, headers: SHORT_CACHE_HEADERS });
     }
 
     // ── Fetch ALL raw rows (including expired) — used for both history and UI ──

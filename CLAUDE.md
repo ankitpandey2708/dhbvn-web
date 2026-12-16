@@ -2,7 +2,7 @@
 
 ## Deployment
 - Vercel: https://dhbvn.vercel.app, auto-deploys on push to `main`.
-- `vercel.json` `ignoreCommand` skips the build when a push only changes root `*.md` files or `docs/`. `public/**/SKILL.md` is served, so changing it still deploys.
+- `vercel.json` `ignoreCommand` skips the build when a push only changes root `*.md` files, `docs/` or `specs/`. `public/**/SKILL.md` is served, so changing it still deploys.
 - Hobby plan was paused Oct 30 – Nov 29, 2026 for Fluid Active CPU overuse. Keep CPU off Vercel: recurring jobs go in GitHub Actions, user-triggered DB writes are throttled.
 
 ## Data Sources
@@ -29,7 +29,7 @@ Shared helpers — use these, don't re-implement: `findDistrict(idOrName)` / `di
 4. Group by normalized feeder name (areas merged), sort by feeder.
 
 - Since ~Dec 6, 2026 DHBVN leaves restoration time blank on almost every row. `''` = ETA unknown (`restorationLabel()`, urgency `unknown`).
-- `fetchAllDHBVNRawRows()`: per-instance 60s cache + in-flight dedupe.
+- `fetchAllDHBVNRawRows()`: per-instance 60s cache + in-flight dedupe, 10s upstream timeout (`DHBVN_TIMEOUT_MS`). The cache key is the district string, so routes redirect non-canonical spellings (`010`, `10.0`) to `?district=<id>` first.
 - `/api/dhbvn/history`: per-instance 60s cached `count(*)`.
 - Search, urgency filter and PDF are client-side only.
 
@@ -41,7 +41,8 @@ interface DHBVNData { feeder: string; areas: string[]; start_time: string; resto
 Raw rows (including expired) go to Postgres `outage_history`:
 - **Cron:** `.github/workflows/collect-history.yml` (every 15 min) runs `npx tsx scripts/collect-history.ts`, all 12 districts in batches of 3. `GET /api/cron/collect-history` is a manual fallback only.
 - **Live:** `/api/dhbvn` fire-and-forgets `collectDistrictHistoryThrottled()` (10-min per-instance backoff), reusing the same fetch.
-- Unique index `(district_id, feeder, start_time)` dedupes. Append-only, no TTL. DB errors never affect the API response.
+- Unique index `(district_id, feeder, start_time)`. A repeat sighting updates `restoration_time`/`reason` to the newest non-blank value (DHBVN often publishes the ETA late); a blank never erases a known value. No TTL.
+- DB errors never affect the API response, but they do fail the cron run (`saveOutageBatch()` throws, `collectDistrictHistory()` reports it).
 - Shared code: `lib/database/collect-history.ts`.
 
 ## State Machines
@@ -80,3 +81,10 @@ Rules:
 - Feeder file: `public/data/feeders/{circle.toLowerCase()}.json`.
 - PDF: `circle_to_pdf()` in `scripts/parse-cin-pdfs.py` → `{name}_Circle_CIN.pdf`, with a trailing `-N` joined on (`Gurugram-1` → `Gurugram1_Circle_CIN.pdf`).
 - Rename/add a circle: edit `districts.json`, rename/remove the old feeder JSON, re-run `refresh-feeders.yml`.
+
+## Quint Specs (`specs/`)
+Quint models of the timing-sensitive logic, with failing-then-fixed reproduction tests. See `specs/REPORT.md`.
+- `rawcache.qnt` (raw-rows cache + dedupe), `history.qnt` (cron + live history writers), `client.qnt` (district switch + keyed state).
+- `quint test specs/<file>.qnt`; `quint run specs/<file>.qnt --invariants "..."`.
+- Repro tests: `npx tsx --test specs/repro/<file>.test.ts`. They stub third-party packages (`specs/repro/stubs`), so they run without `node_modules`.
+- `specs/` is excluded from `tsconfig.json`, knip and the Vercel build. Update a model in the same commit as the code it describes.

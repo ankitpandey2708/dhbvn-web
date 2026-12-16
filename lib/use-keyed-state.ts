@@ -11,6 +11,10 @@ import { useState, type SetStateAction } from 'react';
  */
 export function useKeyedState<T>(key: string, initial: T) {
   const [state, setState] = useState<{ key: string; value: T }>({ key, value: initial });
+  // Record the key change now ("adjust state during render"). Without this the
+  // stored pair still names the old key, so returning to it (A → B → A before
+  // anything is set on B) would bring A's value back.
+  if (state.key !== key) setState({ key, value: initial });
   const value = state.key === key ? state.value : initial;
 
   const set = (next: SetStateAction<T>) =>

@@ -59,13 +59,15 @@ interface CacheEntry {
     rows: DHBVNData[];
 }
 
-// Per-instance short-TTL cache of raw row results, keyed by district:
+// Per-instance short-TTL cache of raw row results, keyed by the district
+// string callers pass (routes canonicalise it to the plain numeric ID first):
 // bursts of users polling the same district within seconds (Faridabad is the
 // default for everyone) share one DHBVN fetch + XML parse instead of
 // paying it per request. Entries are reused read-only — consumers never
 // mutate these row objects, so sharing them is safe.
 const rawRowsCache = new Map<string, CacheEntry>();
 const RAW_CACHE_TTL_MS = 60 * 1000;
+const DHBVN_TIMEOUT_MS = 10 * 1000;
 
 /**
  * Shared helper: fetch DHBVN XML, parse, extract all raw rows.
@@ -84,19 +86,33 @@ async function fetchAllRawRows(district: string): Promise<DHBVNData[]> {
 
     const payload = generatePayload(district);
 
-    const response = await fetch(DHBVN_API_URL, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(payload),
-        cache: 'no-store',
-        next: { revalidate: 0 }
-    });
+    // Bound the whole request (headers + body). Every concurrent caller for this
+    // district shares this one request via inFlightFetches, so a hung DHBVN
+    // connection would otherwise stall all of them and burn function time.
+    const controller = new AbortController();
+    const timer = setTimeout(
+        () => controller.abort(new Error(`DHBVN request timed out after ${DHBVN_TIMEOUT_MS / 1000}s`)),
+        DHBVN_TIMEOUT_MS,
+    );
+    let xmlData: string;
+    try {
+        const response = await fetch(DHBVN_API_URL, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(payload),
+            cache: 'no-store',
+            next: { revalidate: 0 },
+            signal: controller.signal,
+        });
 
-    if (!response.ok) {
-        throw new Error(`DHBVN API error: ${response.status} ${response.statusText}`);
+        if (!response.ok) {
+            throw new Error(`DHBVN API error: ${response.status} ${response.statusText}`);
+        }
+
+        xmlData = await response.text();
+    } finally {
+        clearTimeout(timer);
     }
-
-    const xmlData = await response.text();
 
     if (!xmlData) {
         throw new Error('Empty response from DHBVN API');
